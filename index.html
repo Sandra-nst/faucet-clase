@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Faucet ClaseToken</title>
+</head>
+<body>
+  <h1>Faucet - ClaseToken (CLT)</h1>
+  <p>Conecta tu wallet y reclama tus tokens CLT para la práctica de clase.</p>
+
+  <button id="connectButton">Conectar Wallet</button>
+  <button id="claimButton" disabled>Reclamar 100 CLT</button>
+
+  <p id="status"></p>
+
+  <!-- Ethers.js v5 -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <script>
+    const faucetAddress = "0xf2cb27fedf04a443bb3a4615acb26f5979ad3dfc";
+
+    // ABI mínima del Faucet (solo lo que vamos a usar)
+    const faucetAbi = [
+      "function claimTokens() external",
+      "function amountPerClaim() view returns (uint256)"
+    ];
+
+    let provider;
+    let signer;
+    let faucetContract;
+
+    const connectButton = document.getElementById("connectButton");
+    const claimButton = document.getElementById("claimButton");
+    const status = document.getElementById("status");
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        status.innerText = "Necesitas MetaMask instalada.";
+        return;
+      }
+
+      try {
+        // Pedir acceso a la cuenta
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        provider = new ethers.providers.Web3Provider(window.ethereum);
+        signer = provider.getSigner();
+
+        const network = await provider.getNetwork();
+        if (network.chainId !== 11155111) { // 11155111 = Sepolia
+          status.innerText = "Por favor, cambia la red a Sepolia en MetaMask.";
+          return;
+        }
+
+        faucetContract = new ethers.Contract(faucetAddress, faucetAbi, signer);
+        const userAddress = await signer.getAddress();
+        status.innerText = "Wallet conectada: " + userAddress;
+        claimButton.disabled = false;
+      } catch (err) {
+        console.error(err);
+        status.innerText = "Error al conectar la wallet.";
+      }
+    }
+
+    async function claimTokens() {
+      if (!faucetContract) {
+        status.innerText = "Conecta primero tu wallet.";
+        return;
+      }
+
+      try {
+        status.innerText = "Enviando transacción de reclamo...";
+        const tx = await faucetContract.claimTokens();
+        await tx.wait();
+        status.innerText = "¡Tokens reclamados! Revisa tu MetaMask.";
+      } catch (err) {
+        console.error(err);
+        status.innerText = "Error al reclamar tokens (¿ya reclamaste antes?).";
+      }
+    }
+
+    connectButton.onclick = connectWallet;
+    claimButton.onclick = claimTokens;
+  </script>
+</body>
+</html>
